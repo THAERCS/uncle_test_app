@@ -137,7 +137,13 @@ class _UserFormScreenState extends State<UserFormScreen> {
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text('Submit', style: TextStyle(fontSize: 18)),
+                child: const Text(
+                  'Submit',
+                  style: TextStyle(
+                    fontSize: 18,
+                    color: Color.fromARGB(255, 255, 0, 0),
+                  ),
+                ),
               ),
               const SizedBox(height: 30),
 
