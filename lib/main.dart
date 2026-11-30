@@ -11,7 +11,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Users Manager',
+      title: 'Uncle Quiz App',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
@@ -21,7 +21,6 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// 1. كلاس يمثل بيانات المستخدم الواحد
 class UserModel {
   String name;
   String nationalId;
@@ -34,6 +33,9 @@ class UserModel {
   });
 }
 
+// ==========================================
+// 1. صفحة المستخدم (إدخال البيانات فقط)
+// ==========================================
 class UserFormScreen extends StatefulWidget {
   const UserFormScreen({super.key});
 
@@ -46,25 +48,19 @@ class _UserFormScreenState extends State<UserFormScreen> {
   final _nameController = TextEditingController();
   final _nationalIdController = TextEditingController();
   final _emailController = TextEditingController();
-  final _scrollController = ScrollController();
 
-  // 2. القائمة اللي رح ينعرض منها الـ Grid
+  // قائمة المستخدمين محفوظة بالذاكرة ومخفية عن صفحة المستخدم
   final List<UserModel> _users = [];
-
-  // إذا كانت null يعني بنضيف جديد، وإذا فيها رقم يعني بنعدّل المستخدم اللي بهاض الـ index
-  int? _editingIndex;
 
   @override
   void dispose() {
     _nameController.dispose();
     _nationalIdController.dispose();
     _emailController.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
-  // إضافة مستخدم جديد أو حفظ التعديل
-  void _saveUser() {
+  void _submitUser() {
     if (!_formKey.currentState!.validate()) return;
 
     final user = UserModel(
@@ -73,68 +69,164 @@ class _UserFormScreenState extends State<UserFormScreen> {
       email: _emailController.text.trim(),
     );
 
-    final isUpdating = _editingIndex != null;
+    _users.add(user);
 
-    setState(() {
-      if (isUpdating) {
-        _users[_editingIndex!] = user;
-        _editingIndex = null;
-      } else {
-        _users.add(user);
-      }
-    });
+    // طباعة معلومات المستخدم في Debug Console داخل VS Code
+    debugPrint('========== NEW USER SUBMITTED ==========');
+    debugPrint('Name       : ${user.name}');
+    debugPrint('National ID: ${user.nationalId}');
+    debugPrint('Email      : ${user.email}');
+    debugPrint('Total Users: ${_users.length}');
+    debugPrint('========================================');
 
-    _clearForm();
-    FocusScope.of(context).unfocus(); // تسكير الكيبورد
+    _nameController.clear();
+    _nationalIdController.clear();
+    _emailController.clear();
+    FocusScope.of(context).unfocus();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isUpdating ? 'User updated successfully' : 'User added successfully',
-        ),
-        duration: const Duration(seconds: 2),
+      const SnackBar(
+        content: Text('Information submitted successfully!'),
+        duration: Duration(seconds: 2),
       ),
     );
   }
 
-  // تحميل بيانات مستخدم في الفورم لتعديله
-  void _startEdit(int index) {
-    final user = _users[index];
-    _nameController.text = user.name;
-    _nationalIdController.text = user.nationalId;
-    _emailController.text = user.email;
-
-    setState(() {
-      _editingIndex = index;
-    });
-
-    // نرجع لأعلى الصفحة عشان المستخدم يشوف الفورم جاهز للتعديل
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
+  void _openAdminGrid() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => AdminUsersScreen(users: _users)),
     );
   }
 
-  // إلغاء وضع التعديل وتنظيف الحقول
-  void _clearForm() {
-    _nameController.clear();
-    _nationalIdController.clear();
-    _emailController.clear();
-    setState(() {
-      _editingIndex = null;
-    });
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('User Registration'),
+        centerTitle: true,
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            tooltip: 'Admin Panel (Users Grid)',
+            icon: const Icon(Icons.admin_panel_settings),
+            onPressed: _openAdminGrid,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Enter Your Information',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Full Name',
+                  prefixIcon: Icon(Icons.person),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Please enter your name'
+                    : null,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _nationalIdController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'National ID',
+                  prefixIcon: Icon(Icons.badge),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? 'Please enter your national ID'
+                    : null,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  prefixIcon: Icon(Icons.email),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter your email';
+                  }
+                  if (!value.contains('@')) {
+                    return 'Enter a valid email';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _submitUser,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  backgroundColor: Colors.indigo,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Submit', style: TextStyle(fontSize: 18)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// 2. صفحة الإدارة (Grid + Update + Delete)
+// ==========================================
+class AdminUsersScreen extends StatefulWidget {
+  final List<UserModel> users;
+
+  const AdminUsersScreen({super.key, required this.users});
+
+  @override
+  State<AdminUsersScreen> createState() => _AdminUsersScreenState();
+}
+
+class _AdminUsersScreenState extends State<AdminUsersScreen> {
+  Future<void> _editUser(int index) async {
+    final updatedUser = await showDialog<UserModel>(
+      context: context,
+      builder: (context) => _EditUserDialog(user: widget.users[index]),
+    );
+
+    if (updatedUser != null) {
+      setState(() {
+        widget.users[index] = updatedUser;
+      });
+
+      debugPrint('============= USER UPDATED =============');
+      debugPrint('Index      : $index');
+      debugPrint('Name       : ${updatedUser.name}');
+      debugPrint('National ID: ${updatedUser.nationalId}');
+      debugPrint('Email      : ${updatedUser.email}');
+      debugPrint('========================================');
+    }
   }
 
-  // حذف مستخدم مع رسالة تأكيد
   void _confirmDelete(int index) {
+    final deletedUser = widget.users[index];
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete User'),
-        content: Text(
-          'Are you sure you want to delete "${_users[index].name}"?',
-        ),
+        content: Text('Delete "${deletedUser.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -147,23 +239,16 @@ class _UserFormScreenState extends State<UserFormScreen> {
             ),
             onPressed: () {
               setState(() {
-                if (_editingIndex == index) {
-                  _editingIndex = null;
-                  _nameController.clear();
-                  _nationalIdController.clear();
-                  _emailController.clear();
-                } else if (_editingIndex != null && index < _editingIndex!) {
-                  _editingIndex = _editingIndex! - 1;
-                }
-                _users.removeAt(index);
+                widget.users.removeAt(index);
               });
+
+              debugPrint('============= USER DELETED =============');
+              debugPrint('Name       : ${deletedUser.name}');
+              debugPrint('National ID: ${deletedUser.nationalId}');
+              debugPrint('Remaining  : ${widget.users.length}');
+              debugPrint('========================================');
+
               Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('User deleted'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
             },
             child: const Text('Delete'),
           ),
@@ -174,256 +259,182 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = _editingIndex != null;
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Users Management'),
-        centerTitle: true,
+        title: Text('Admin Grid (${widget.users.length})'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
-      body: SingleChildScrollView(
-        controller: _scrollController,
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // --- قسم إدخال وتعديل البيانات ---
-            Card(
-              elevation: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        isEditing ? 'Update User' : 'Add New User',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Full Name',
-                          prefixIcon: Icon(Icons.person),
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter the name';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _nationalIdController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'National ID',
-                          prefixIcon: Icon(Icons.badge),
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter the national ID';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          prefixIcon: Icon(Icons.email),
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter the email';
-                          }
-                          if (!value.contains('@')) {
-                            return 'Enter a valid email';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: _saveUser,
-                              icon: Icon(isEditing ? Icons.save : Icons.add),
-                              label: Text(
-                                isEditing ? 'Update User' : 'Add User',
-                                style: const TextStyle(fontSize: 16),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                ),
-                                backgroundColor: isEditing
-                                    ? Colors.orange
-                                    : Colors.indigo,
-                                foregroundColor: Colors.white,
-                              ),
-                            ),
+      body: widget.users.isEmpty
+          ? const Center(
+              child: Text(
+                'No users submitted yet.',
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            )
+          : GridView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: widget.users.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                mainAxisExtent: 185,
+              ),
+              itemBuilder: (context, index) {
+                final user = widget.users[index];
+                return Card(
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
                           ),
-                          if (isEditing) ...[
-                            const SizedBox(width: 8),
-                            OutlinedButton(
-                              onPressed: _clearForm,
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 14,
-                                  horizontal: 16,
-                                ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'ID: ${user.nationalId}',
+                          style: const TextStyle(fontSize: 13),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          user.email,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey[700],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const Spacer(),
+                        const Divider(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            IconButton(
+                              tooltip: 'Update',
+                              icon: const Icon(
+                                Icons.edit,
+                                color: Colors.orange,
                               ),
-                              child: const Text('Cancel'),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _editUser(index),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete',
+                              icon: const Icon(Icons.delete, color: Colors.red),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _confirmDelete(index),
                             ),
                           ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // --- عنوان قسم العرض ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Users Grid',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                Chip(label: Text('Total: ${_users.length}')),
-              ],
-            ),
-            const SizedBox(height: 10),
-
-            // --- قسم الـ Grid ---
-            if (_users.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    'No users added yet. Fill the form above to add one.',
-                    style: TextStyle(color: Colors.grey, fontSize: 15),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _users.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2, // عدد الأعمدة بالشبكة
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  mainAxisExtent: 190, // ارتفاع ثابت للبطاقة لمنع الـ Overflow
-                ),
-                itemBuilder: (context, index) {
-                  final user = _users[index];
-                  final isSelectedForEdit = _editingIndex == index;
-
-                  return Card(
-                    elevation: isSelectedForEdit ? 4 : 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: isSelectedForEdit
-                          ? const BorderSide(color: Colors.orange, width: 2)
-                          : BorderSide.none,
+                        ),
+                      ],
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const CircleAvatar(
-                                radius: 14,
-                                child: Icon(Icons.person, size: 16),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  user.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'ID: ${user.nationalId}',
-                            style: const TextStyle(fontSize: 13),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            user.email,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[700],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const Spacer(),
-                          const Divider(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              IconButton(
-                                tooltip: 'Update',
-                                icon: const Icon(
-                                  Icons.edit,
-                                  color: Colors.orange,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => _startEdit(index),
-                              ),
-                              IconButton(
-                                tooltip: 'Delete',
-                                icon: const Icon(
-                                  Icons.delete,
-                                  color: Colors.red,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () => _confirmDelete(index),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+// نافذة تعديل بيانات المستخدم داخل صفحة الإدارة
+class _EditUserDialog extends StatefulWidget {
+  final UserModel user;
+
+  const _EditUserDialog({required this.user});
+
+  @override
+  State<_EditUserDialog> createState() => _EditUserDialogState();
+}
+
+class _EditUserDialogState extends State<_EditUserDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _nationalIdController;
+  late final TextEditingController _emailController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.user.name);
+    _nationalIdController = TextEditingController(text: widget.user.nationalId);
+    _emailController = TextEditingController(text: widget.user.email);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _nationalIdController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Update User'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
-          ],
+              TextFormField(
+                controller: _nationalIdController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'National ID'),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+                validator: (v) => (v == null || !v.contains('@'))
+                    ? 'Enter a valid email'
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(
+                context,
+                UserModel(
+                  name: _nameController.text.trim(),
+                  nationalId: _nationalIdController.text.trim(),
+                  email: _emailController.text.trim(),
+                ),
+              );
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }
