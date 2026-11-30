@@ -49,7 +49,6 @@ class _UserFormScreenState extends State<UserFormScreen> {
   final _nationalIdController = TextEditingController();
   final _emailController = TextEditingController();
 
-  // قائمة المستخدمين محفوظة بالذاكرة ومخفية عن صفحة المستخدم
   final List<UserModel> _users = [];
 
   @override
@@ -71,7 +70,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
 
     _users.add(user);
 
-    // طباعة معلومات المستخدم في Debug Console داخل VS Code
+    // طباعة معلومات المستخدم في Debug Console
     debugPrint('========== NEW USER SUBMITTED ==========');
     debugPrint('Name       : ${user.name}');
     debugPrint('National ID: ${user.nationalId}');
@@ -92,7 +91,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
     );
   }
 
-  void _openAdminGrid() {
+  void _openAdminTable() {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => AdminUsersScreen(users: _users)),
@@ -108,9 +107,9 @@ class _UserFormScreenState extends State<UserFormScreen> {
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
-            tooltip: 'Admin Panel (Users Grid)',
+            tooltip: 'Admin Panel (Users Table)',
             icon: const Icon(Icons.admin_panel_settings),
-            onPressed: _openAdminGrid,
+            onPressed: _openAdminTable,
           ),
         ],
       ),
@@ -188,7 +187,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
 }
 
 // ==========================================
-// 2. صفحة الإدارة (Grid + Update + Delete)
+// 2. صفحة الإدارة (DataTable + Update + Delete)
 // ==========================================
 class AdminUsersScreen extends StatefulWidget {
   final List<UserModel> users;
@@ -212,7 +211,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       });
 
       debugPrint('============= USER UPDATED =============');
-      debugPrint('Index      : $index');
+      debugPrint('Row #      : ${index + 1}');
       debugPrint('Name       : ${updatedUser.name}');
       debugPrint('National ID: ${updatedUser.nationalId}');
       debugPrint('Email      : ${updatedUser.email}');
@@ -226,7 +225,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete User'),
-        content: Text('Delete "${deletedUser.name}"?'),
+        content: Text('Are you sure you want to delete "${deletedUser.name}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -257,12 +256,40 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     );
   }
 
+  // زر إضافي لطباعة كامل الجدول دفعة واحدة في Debug Console
+  void _printAllUsersToConsole() {
+    debugPrint('============ ALL USERS TABLE ===========');
+    if (widget.users.isEmpty) {
+      debugPrint('Table is empty.');
+    } else {
+      for (int i = 0; i < widget.users.length; i++) {
+        final u = widget.users[i];
+        debugPrint('${i + 1} | ${u.name} | ${u.nationalId} | ${u.email}');
+      }
+    }
+    debugPrint('========================================');
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Users table printed to Debug Console'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Admin Grid (${widget.users.length})'),
+        title: Text('Users Table (${widget.users.length})'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            tooltip: 'Print Table to Debug Console',
+            icon: const Icon(Icons.terminal),
+            onPressed: _printAllUsersToConsole,
+          ),
+        ],
       ),
       body: widget.users.isEmpty
           ? const Center(
@@ -271,83 +298,92 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 style: TextStyle(fontSize: 16, color: Colors.grey),
               ),
             )
-          : GridView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: widget.users.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                mainAxisExtent: 185,
-              ),
-              itemBuilder: (context, index) {
-                final user = widget.users[index];
-                return Card(
-                  elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user.name,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'ID: ${user.nationalId}',
-                          style: const TextStyle(fontSize: 13),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user.email,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[700],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const Spacer(),
-                        const Divider(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            IconButton(
-                              tooltip: 'Update',
-                              icon: const Icon(
-                                Icons.edit,
-                                color: Colors.orange,
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  headingRowColor: WidgetStateProperty.all(
+                    Colors.indigo.shade50,
+                  ),
+                  border: TableBorder.all(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  columns: const [
+                    DataColumn(
+                      label: Text(
+                        '#',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'Full Name',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'National ID',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'Email',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    DataColumn(
+                      label: Text(
+                        'Actions',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                  rows: List.generate(widget.users.length, (index) {
+                    final user = widget.users[index];
+                    return DataRow(
+                      cells: [
+                        DataCell(Text('${index + 1}')),
+                        DataCell(Text(user.name)),
+                        DataCell(Text(user.nationalId)),
+                        DataCell(Text(user.email)),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Update',
+                                icon: const Icon(
+                                  Icons.edit,
+                                  color: Colors.orange,
+                                ),
+                                onPressed: () => _editUser(index),
                               ),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _editUser(index),
-                            ),
-                            IconButton(
-                              tooltip: 'Delete',
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _confirmDelete(index),
-                            ),
-                          ],
+                              IconButton(
+                                tooltip: 'Delete',
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () => _confirmDelete(index),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                );
-              },
+                    );
+                  }),
+                ),
+              ),
             ),
     );
   }
 }
 
-// نافذة تعديل بيانات المستخدم داخل صفحة الإدارة
+// نافذة تعديل بيانات المستخدم
 class _EditUserDialog extends StatefulWidget {
   final UserModel user;
 
